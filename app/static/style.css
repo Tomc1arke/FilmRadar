@@ -38,12 +38,16 @@ header p {
   gap: 8px;
 }
 
-.controls label {
+.menus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   margin-left: auto;
 }
 
 button,
-select {
+select,
+input {
   padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -60,6 +64,21 @@ button[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
   color: #ffffff;
+}
+
+#search {
+  width: 100%;
+  margin-bottom: 12px;
+  font-size: 1.1rem;
+}
+
+#more {
+  display: block;
+  margin: 24px auto 0;
+}
+
+#more[hidden] {
+  display: none;
 }
 
 #message {

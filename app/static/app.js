@@ -1,13 +1,24 @@
 const POSTER_URL = "https://image.tmdb.org/t/p/w342";
-const MIN_VOTES = 100; // a rating from fewer people than this is not reliable
+const SERVICE = { country: "ie", service: "netflix" };
+
+// The sort choices for each list. The first one is used to begin with.
+const SORTS = {
+  all: { popular: "Most popular", rating: "TMDB rating", newest: "Newest", title: "Title A to Z" },
+  leaving: { date: "Date", rating: "TMDB rating", title: "Title A to Z" },
+  coming: { date: "Date", rating: "TMDB rating", title: "Title A to Z" },
+};
 
 const list = document.querySelector("#movies");
 const message = document.querySelector("#message");
+const searchBox = document.querySelector("#search");
+const genreMenu = document.querySelector("#genre");
 const sortMenu = document.querySelector("#sort");
+const moreButton = document.querySelector("#more");
 const buttons = document.querySelectorAll("button[data-list]");
 
-let data = null;
-let current = "leaving"; // or "coming"
+let current = "all"; // or "leaving" or "coming"
+let page = 1;
+let latestRequest = 0;
 
 function formatDate(day) {
   // "2027-01-09" becomes "Sat 9 Jan 2027"
@@ -20,7 +31,8 @@ function formatDate(day) {
 }
 
 function dateText(movie) {
-  const word = current === "leaving" ? "Leaves" : "Arrives";
+  if (!movie.change_type) return null; // not leaving or coming
+  const word = movie.change_type === "expiring" ? "Leaves" : "Arrives";
   return movie.change_date
     ? `${word} ${formatDate(movie.change_date)}`
     : `${word}: date to be confirmed`;
@@ -67,43 +79,78 @@ function makeCard(movie) {
   return card;
 }
 
-function sortValue(movie) {
-  return movie.tmdb_votes >= MIN_VOTES ? movie.tmdb_rating : -1;
+function countText(total) {
+  const count = `${total.toLocaleString("en-IE")} ${total === 1 ? "movie" : "movies"}`;
+  const where = { all: "on Netflix Ireland", leaving: "leaving", coming: "coming" }[current];
+  const search = searchBox.value.trim();
+  return `${count} ${where}`
+    + (genreMenu.value ? ` in ${genreMenu.value}` : "")
+    + (search ? ` matching “${search}”` : "")
+    + (sortMenu.value === "rating" ? ". Movies with fewer than 100 votes are at the end." : "");
 }
 
-function show() {
-  if (!data) return;
-  const movies = [...data[current]]; // already in date order
-  const byRating = sortMenu.value === "rating";
-  if (byRating) movies.sort((a, b) => sortValue(b) - sortValue(a));
-
-  message.textContent = `${movies.length} movies ${current}`
-    + (byRating ? `. Movies with fewer than ${MIN_VOTES} votes are at the end.` : "");
-  list.replaceChildren(...movies.map(makeCard));
-  for (const button of buttons) {
-    button.setAttribute("aria-pressed", String(button.dataset.list === current));
-  }
+async function getJson(path, params) {
+  const response = await fetch(`${path}?${new URLSearchParams({ ...SERVICE, ...params })}`);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.detail);
+  return body;
 }
 
-async function load() {
+async function load(nextPage = 1) {
+  // If you type quickly, an old answer can arrive after a newer one. Ignore it.
+  const request = ++latestRequest;
   try {
-    const response = await fetch("/api/movies?country=ie&service=netflix");
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.detail);
-    data = body;
-    document.querySelector("#updated").textContent =
-      `Updated ${formatDate(data.updated)}.`;
-    show();
+    const data = await getJson("/api/movies", {
+      show: current,
+      search: searchBox.value,
+      genre: genreMenu.value,
+      sort: sortMenu.value,
+      page: nextPage,
+    });
+    if (request !== latestRequest) return;
+
+    page = nextPage;
+    if (page === 1) list.replaceChildren();
+    list.append(...data.movies.map(makeCard));
+    message.textContent = countText(data.total);
+    moreButton.hidden = !data.has_more;
+    document.querySelector("#updated").textContent = `Updated ${formatDate(data.updated)}.`;
   } catch (error) {
+    if (request !== latestRequest) return;
     message.textContent = `Could not load movies: ${error.message}`;
   }
 }
 
-for (const button of buttons) {
-  button.addEventListener("click", () => {
-    current = button.dataset.list;
-    show();
-  });
+function chooseList(name) {
+  current = name;
+  for (const button of buttons) {
+    button.setAttribute("aria-pressed", String(button.dataset.list === name));
+  }
+  const options = Object.entries(SORTS[name]);
+  sortMenu.replaceChildren(...options.map(([value, text]) => new Option(text, value)));
+  load();
 }
-sortMenu.addEventListener("change", show);
-load();
+
+async function fillGenres() {
+  try {
+    const genres = await getJson("/api/genres");
+    genreMenu.append(...genres.map((genre) => new Option(genre, genre)));
+  } catch (error) {
+    console.error("Could not load genres:", error);
+  }
+}
+
+for (const button of buttons) {
+  button.addEventListener("click", () => chooseList(button.dataset.list));
+}
+let typing;
+searchBox.addEventListener("input", () => {
+  clearTimeout(typing);
+  typing = setTimeout(() => load(), 250); // wait for a pause in the typing
+});
+genreMenu.addEventListener("change", () => load());
+sortMenu.addEventListener("change", () => load());
+moreButton.addEventListener("click", () => load(page + 1));
+
+fillGenres();
+chooseList("all");
