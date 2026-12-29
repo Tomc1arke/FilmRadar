@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="utf-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>FilmRadar</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <header>
+
+        <h1>FilmRadar</h1>
+
+        <p>Movies leaving and coming to Netflix Ireland. <span id="updated"></span></p>
+
+    </header>
+
+    <main>
+
+        <div class="controls">
+
+            <button type="button" data-list="leaving" aria-pressed="true">Leaving soon</button>
+
+            <button type="button" data-list="coming" aria-pressed="false">Coming soon</button>
+
+            <label>
+
+                Sort by
+
+                <select id="sort">
+
+                    <option value="date">Date</option>
+
+                    <option value="rating">TMDB rating</option>
+
+                </select>
+
+            </label>
+
+        </div>
+
+        <p id="message" role="status">Loading movies…</p>
+
+        <ul id="movies"></ul>
+
+    </main>
+
+    <footer>
+
+        <p>
+
+            Movie details, ratings and posters from
+
+            <a href="https://www.themoviedb.org">TMDB</a>.
+
+            This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+        </p>
+
+        <p>
+
+            Leaving and coming dates from the
+
+            <a href="https://www.movieofthenight.com/about/api">Streaming Availability API</a>
+
+            by Movie of the Night.
+
+        </p>
+
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
