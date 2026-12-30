@@ -1,12 +1,16 @@
 const POSTER_URL = "https://image.tmdb.org/t/p/w342";
 const SERVICE = { country: "ie", service: "netflix" };
 
+const RATINGS = { imdb: "IMDb rating", tmdb: "TMDB rating" };
+const OTHERS = { shortest: "Shortest", title: "Title A to Z" };
 // The sort choices for each list. The first one is used to begin with.
 const SORTS = {
-  all: { popular: "Most popular", rating: "TMDB rating", newest: "Newest", title: "Title A to Z" },
-  leaving: { date: "Date", rating: "TMDB rating", title: "Title A to Z" },
-  coming: { date: "Date", rating: "TMDB rating", title: "Title A to Z" },
+  all: { popular: "Most popular", ...RATINGS, newest: "Newest", ...OTHERS },
+  leaving: { date: "Date", ...RATINGS, ...OTHERS },
+  coming: { date: "Date", ...RATINGS, ...OTHERS },
 };
+// Shown when sorting by a rating, because movies with few votes are put last
+const FEW_VOTES = { imdb: "1,000 IMDb votes", tmdb: "100 TMDB votes" };
 
 const list = document.querySelector("#movies");
 const message = document.querySelector("#message");
@@ -38,11 +42,16 @@ function dateText(movie) {
     : `${word}: date to be confirmed`;
 }
 
-function ratingText(movie) {
-  if (!movie.tmdb_votes) return "No TMDB rating yet";
-  const votes = movie.tmdb_votes.toLocaleString("en-IE");
-  const word = movie.tmdb_votes === 1 ? "vote" : "votes";
-  return `TMDB ${movie.tmdb_rating.toFixed(1)}/10 (${votes} ${word})`;
+function ratingText(site, rating, votes) {
+  if (!rating) return `No ${site} rating yet`;
+  const word = votes === 1 ? "vote" : "votes";
+  return `${site} ${rating.toFixed(1)}/10 (${votes.toLocaleString("en-IE")} ${word})`;
+}
+
+function runtimeText(minutes) {
+  if (!minutes) return null;
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
 }
 
 // textContent shows text exactly as it is, so a title can never run as code
@@ -67,12 +76,12 @@ function makeCard(movie) {
   }
 
   const info = document.createElement("div");
-  const runtime = movie.runtime ? `${movie.runtime} min` : null;
   addText(info, "p", "date", dateText(movie));
   addText(info, "h2", "", movie.title);
   addText(info, "p", "facts",
-    [movie.release_year, runtime, movie.genres].filter(Boolean).join(" · "));
-  addText(info, "p", "rating", ratingText(movie));
+    [movie.release_year, runtimeText(movie.runtime), movie.genres].filter(Boolean).join(" · "));
+  addText(info, "p", "rating", ratingText("IMDb", movie.imdb_rating, movie.imdb_votes));
+  addText(info, "p", "rating", ratingText("TMDB", movie.tmdb_rating, movie.tmdb_votes));
   addText(info, "p", "overview", movie.overview);
 
   card.append(poster, info);
@@ -83,10 +92,11 @@ function countText(total) {
   const count = `${total.toLocaleString("en-IE")} ${total === 1 ? "movie" : "movies"}`;
   const where = { all: "on Netflix Ireland", leaving: "leaving", coming: "coming" }[current];
   const search = searchBox.value.trim();
+  const few = FEW_VOTES[sortMenu.value];
   return `${count} ${where}`
     + (genreMenu.value ? ` in ${genreMenu.value}` : "")
     + (search ? ` matching “${search}”` : "")
-    + (sortMenu.value === "rating" ? ". Movies with fewer than 100 votes are at the end." : "");
+    + (few ? `. Movies with fewer than ${few} are at the end.` : "");
 }
 
 async function getJson(path, params) {

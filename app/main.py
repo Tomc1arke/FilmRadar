@@ -15,12 +15,14 @@ PAGE_SIZE = 48
 # Everything on the service now, with the leaving date if there is one
 ALL_SQL = """
 SELECT t.tmdb_id AS id, t.title, t.original_title, t.release_year,
-       NULL AS runtime, t.overview, t.poster_path, t.tmdb_rating, t.tmdb_votes,
-       t.popularity, l.change_type, l.change_date,
+       e.runtime, t.overview, t.poster_path, t.tmdb_rating, t.tmdb_votes,
+       r.imdb_rating, r.imdb_votes, t.popularity, l.change_type, l.change_date,
        (SELECT GROUP_CONCAT(genre, ', ') FROM tmdb_movie_genres g
         WHERE g.tmdb_id = t.tmdb_id) AS genres
 FROM catalogue c
 JOIN tmdb_movies t ON t.tmdb_id = c.tmdb_id
+LEFT JOIN tmdb_extras e ON e.tmdb_id = c.tmdb_id
+LEFT JOIN imdb_ratings r ON r.imdb_id = e.imdb_id
 LEFT JOIN (
     SELECT m.tmdb_id, ch.change_type, MIN(ch.change_date) AS change_date
     FROM changes ch JOIN movies m ON m.id = ch.movie_id
@@ -37,12 +39,13 @@ WHERE c.country = :country AND c.service = :service AND c.last_seen = :updated
 CHANGES_SQL = """
 SELECT m.id, m.title, NULL AS original_title, m.release_year,
        d.runtime, d.overview, d.poster_path, d.tmdb_rating, d.tmdb_votes,
-       NULL AS popularity, ch.change_type, ch.change_date,
+       r.imdb_rating, r.imdb_votes, NULL AS popularity, ch.change_type, ch.change_date,
        (SELECT GROUP_CONCAT(genre, ', ') FROM movie_genres g
         WHERE g.movie_id = m.id) AS genres
 FROM changes ch
 JOIN movies m ON m.id = ch.movie_id
 LEFT JOIN movie_details d ON d.movie_id = m.id
+LEFT JOIN imdb_ratings r ON r.imdb_id = m.imdb_id
 WHERE ch.country = :country AND ch.service = :service
   AND ch.snapshot_date = :snapshot AND ch.change_type = :change_type
   AND (ch.change_date IS NULL OR ch.change_date >= :today)
@@ -54,9 +57,11 @@ CHANGE_TYPES = {"leaving": "expiring", "coming": "upcoming"}
 SORTS = {
     "popular": "popularity DESC",
     "date": "change_date IS NULL, change_date",
-    # A rating from fewer than 100 people is not reliable, so those go last
-    "rating": "tmdb_votes >= 100 DESC, tmdb_rating DESC",
+    # A rating from only a few people is not reliable, so those go last
+    "imdb": "COALESCE(imdb_votes, 0) >= 1000 DESC, imdb_rating DESC, imdb_votes DESC",
+    "tmdb": "COALESCE(tmdb_votes, 0) >= 100 DESC, tmdb_rating DESC, tmdb_votes DESC",
     "newest": "release_year DESC, popularity DESC",
+    "shortest": "runtime IS NULL, runtime",
     "title": "title COLLATE NOCASE",
 }
 

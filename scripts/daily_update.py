@@ -24,4 +24,6 @@ def run(name):
 print(f"\n=== Started {datetime.now():%Y-%m-%d %H:%M} ===", flush=True)
 run("update_netflix.py")
 run("update_details.py")
+run("update_catalogue.py")
+run("update_ratings.py")
 print(f"\n=== Finished {datetime.now():%Y-%m-%d %H:%M} ===", flush=True)
